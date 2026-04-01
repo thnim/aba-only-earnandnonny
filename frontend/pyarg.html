@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABA Graph</title>
+  <link rel="stylesheet" href="./assets/css/pyarg.css" />
+</head>
+<body>
+  <div class="frame">
+    <header class="studio-head">
+      <div class="title-block">
+        <h1>ABA Graph Studio</h1>
+        <p id="graph-meta" class="meta-line" hidden style="display:none !important;">Loading...</p>
+      </div>
+      <div class="head-actions">
+        <a id="back-link" class="btn-back" href="./Review_category.html">Back</a>
+        <button id="toggle-all-btn" class="btn-toggle" type="button" hidden>Show All</button>
+      </div>
+    </header>
+
+    <section class="studio-main">
+      <section class="graph-card">
+        <div class="card-head graph-head">
+          <h2 id="semantics-title">PyArg Semantics</h2>
+        </div>
+        <section class="graph-panel">
+          <svg id="preferred-canvas" viewBox="0 0 1280 540" role="img" aria-label="Preferred extension graph"></svg>
+        </section>
+
+        <section class="filter-box" aria-label="Semantics filter panel">
+          <div class="filter-row">
+            <label for="layer-mode-select">Graph Layer</label>
+            <select id="layer-mode-select">
+              <option value="layer1">Layer 1 </option>
+              <option value="layer2" selected>Layer 2 </option>
+            </select>
+          </div>
+
+          <div class="filter-row">
+            <label for="semantics-select">Semantics</label>
+            <select id="semantics-select">
+              <option value="Stable">Stable</option>
+              <option value="Preferred" selected>Preferred</option>
+              <option value="Conflict-Free">Conflict-Free</option>
+              <option value="Naive">Naive</option>
+              <option value="Admissible">Admissible</option>
+              <option value="Complete">Complete</option>
+              <option value="SemiStable">SemiStable</option>
+              <option value="Grounded">Grounded</option>
+            </select>
+          </div>
+
+          <div class="filter-row">
+            <label for="strategy-select">Evaluation Strategy</label>
+            <select id="strategy-select">
+              <option value="Credulous" selected>Credulous</option>
+              <option value="Skeptical">Skeptical</option>
+            </select>
+          </div>
+
+          <div class="result-row">
+            <span>The extension(s):</span>
+            <div id="extension-list" class="token-wrap"></div>
+          </div>
+
+          <div class="result-row">
+            <span>The accepted assumption(s):</span>
+            <div id="accepted-assumptions" class="token-wrap"></div>
+          </div>
+        </section>
+      </section>
+    </section>
+
+    <section class="semantics-wrap" hidden style="display:none !important;">
+      <details class="semantics-panel tech-panel" open hidden style="display:none !important;">
+        <summary>Semantics Output</summary>
+        <p id="preferred-meta">Loading semantics...</p>
+        <pre id="preferred-output"></pre>
+      </details>
+
+      <details class="json-panel tech-panel" hidden style="display:none !important;">
+        <summary>Raw JSON</summary>
+        <pre id="json-output"></pre>
+      </details>
+    </section>
+
+    <details class="debug-panel tech-panel" hidden>
+      <summary>Debug</summary>
+      <section class="legend slim">
+        <span><b>Support</b> = black</span>
+        <span><b>Attack</b> = red</span>
+        <span><b>Rule</b> = hidden in UI</span>
+      </section>
+      <section class="graph-panel graph-panel-hidden">
+        <svg id="graph-canvas" viewBox="0 0 1280 760" role="img" aria-label="Hidden ABA graph diagram"></svg>
+      </section>
+    </details>
+  </div>
+
+  <script src="./assets/js/pyarg.js"></script>
+</body>
+</html>

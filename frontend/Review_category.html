@@ -1,0 +1,434 @@
+﻿<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Review Categories</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <link rel="stylesheet" href="./assets/css/review_category.css">
+</head>
+
+<body>
+  <div class="frame">
+
+    <header class="top-nav">
+      <nav class="nav-inner">
+        <a class="nav-link" href="./homepage.html">Home</a>
+        <a class="nav-link" id="nav-positive" href="./Review_category.html?type=positive">Positive Review</a>
+        <a class="nav-link" id="nav-negative" href="./Review_category.html?type=negative">Negative Review</a>
+        <a class="nav-link" href="./aboutus.html">About Us</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <header class="head">
+        <h1>Review Categories</h1>
+        <p>Choose the aspect of the review that interests you</p>
+      </header>
+
+      <section class="grid-cards">
+        <button class="c-card" data-topic="Booking" type="button">
+          <div class="c-title"><i class="fa-solid fa-bed"></i> Booking</div>
+        </button>
+
+        <button class="c-card" data-topic="Check-in" type="button">
+          <div class="c-title"><i class="fa-solid fa-right-to-bracket"></i> Check-in</div>
+          <div class="ratio">
+            <span class="neg">-</span><span class="pos">-</span>
+          </div>
+        </button>
+
+        <button class="c-card" data-topic="Check-out" type="button">
+          <div class="c-title"><i class="fa-solid fa-right-from-bracket"></i> Check-out</div>
+          <div class="ratio">
+            <span class="neg">-</span><span class="pos">-</span>
+          </div>
+        </button>
+
+        <button class="c-card" data-topic="Facility" type="button">
+          <div class="c-title"><i class="fa-solid fa-building"></i> Facility</div>
+        </button>
+
+        <button class="c-card" data-topic="Food" type="button">
+          <div class="c-title"><i class="fa-solid fa-utensils"></i> Food</div>
+        </button>
+
+        <button class="c-card" data-topic="Staff" type="button">
+          <div class="c-title"><i class="fa-solid fa-user"></i> Staff</div>
+          <div class="ratio">
+            <span class="neg">-</span><span class="pos">-</span>
+          </div>
+        </button>
+
+        <button class="c-card" data-topic="Taxi-issue" type="button">
+          <div class="c-title"><i class="fa-solid fa-taxi"></i> Taxi-issue</div>
+        </button>
+
+        <button class="c-card" data-topic="Location" type="button">
+          <div class="c-title"><i class="fa-solid fa-location-dot"></i> Location</div>
+        </button>
+
+        <button class="c-card" data-topic="Price" type="button">
+          <div class="c-title"><i class="fa-solid fa-coins"></i> Price</div>
+          <div class="ratio">
+            <span class="neg">-</span><span class="pos">-</span>
+          </div>
+        </button>
+
+        <button class="c-card" data-topic="Room" type="button">
+          <div class="c-title"><i class="fa-solid fa-bed"></i> Room</div>
+        </button>
+      </section>
+
+      <section class="panel" id="panel">
+        <div class="panel-top">
+          <div>
+            <h2 id="review-title"></h2>
+            <!-- <small id="review-type-label">POSITIVE REVIEW</small> -->
+          </div>
+
+          <label class="search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input id="search-input" type="text" placeholder="Search" />
+          </label>
+
+          <label class="filter">
+            <i class="fa-solid fa-filter"></i>
+            <select id="sentiment-filter" aria-label="Filter sentiment">
+              <option value="positive">Positive</option>
+              <option value="negative">Negative</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="thead row">
+          <div>Supporting</div>
+          <div>Count</div>
+          <div>Contrary</div>
+          <div>Detail</div>
+        </div>
+
+        <div id="rows-container"></div>
+        <div class="foot" id="foot-text"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const MAX_TAGS = 5;
+  
+    (function () {
+      const cards = document.querySelectorAll(".grid-cards .c-card");
+      const titleEl = document.getElementById("review-title");
+      const typeLabelEl = document.getElementById("review-type-label");
+      const rowsContainer = document.getElementById("rows-container");
+      const footText = document.getElementById("foot-text");
+  
+      const searchInput = document.getElementById("search-input");
+      const sentimentFilter = document.getElementById("sentiment-filter");
+  
+      const panelEl = document.getElementById("panel");
+  
+      const DEFAULT_ENABLED_TOPICS = new Set(["check_in", "check_out", "staff", "price"]);
+  
+      function canonicalTopic(raw) {
+        const t = String(raw || "").trim().toLowerCase();
+
+        if (t === "check-in" || t === "check in" || t === "check_in") return "check_in";
+        if (t === "check-out" || t === "check out" || t === "check_out") return "check_out";
+        
+        return t.replace(/[-\s]+/g, "_");
+      }
+  
+      function showPanel(show) {
+        if (!panelEl) return;
+        panelEl.style.display = show ? "block" : "none";
+      }
+  
+      // init sentiment from URL ?type=
+      const params = new URLSearchParams(window.location.search);
+      const type = (params.get("type") || "positive").toLowerCase();
+      if (sentimentFilter && (type === "positive" || type === "negative")) {
+        sentimentFilter.value = type;
+      }
+  
+      const apiBaseParam = String(params.get("api_base") || "").trim().replace(/\/+$/, "");
+      const apiBases = (() => {
+        if (apiBaseParam) return [apiBaseParam];
+        if (window.location.protocol === "file:") return ["http://localhost:3000"];
+        if (window.location.port === "3000") return [""];
+        const sameOrigin = "";
+        const port3000 = `${window.location.protocol}//${window.location.hostname}:3000`;
+        return [sameOrigin, port3000];
+      })();
+      let lastWorkingApiBase = apiBaseParam || "";
+  
+      async function apiFetch(path, options) {
+        let lastError = null;
+        for (const base of apiBases) {
+          const url = `${base}${path}`;
+          try {
+            const resp = await fetch(url, options);
+            if (resp.status === 404 && base !== apiBases[apiBases.length - 1]) {
+              continue;
+            }
+            lastWorkingApiBase = base;
+            return resp;
+          } catch (err) {
+            lastError = err;
+          }
+        }
+        throw lastError || new Error("API request failed");
+      }
+  
+      let activeTopic = null;
+      let lastData = [];
+  
+      // disable topics that have no data
+      cards.forEach(card => {
+        const t = canonicalTopic(card.dataset.topic || "");
+        const enabled = DEFAULT_ENABLED_TOPICS.has(t);
+  
+        card.dataset.enabled = enabled ? "1" : "0";
+  
+        if (!enabled) {
+          card.classList.add("disabled");
+          card.disabled = true;
+        }
+      });
+  
+      function setActiveCard(card) {
+        cards.forEach(c => c.classList.remove("active"));
+  
+        if (!card) {
+          activeTopic = null;
+          return;
+        }
+  
+        card.classList.add("active");
+        activeTopic = card.dataset.topic || null;
+        if (titleEl) titleEl.textContent = `${activeTopic}`;
+      }
+  
+      async function loadData() {
+        if (!activeTopic) return;
+  
+        const sentiment = (sentimentFilter?.value || "positive").toLowerCase();
+        document.body.classList.toggle("sentiment-negative", sentiment === "negative");
+  
+        const topic = canonicalTopic(activeTopic);
+  
+        if (typeLabelEl) {
+          typeLabelEl.textContent = sentiment === "negative" ? "NEGATIVE REVIEW" : "POSITIVE REVIEW";
+        }
+  
+        try {
+          const resp = await apiFetch(
+            `/api/review-data?topic=${encodeURIComponent(topic)}&sentiment=${encodeURIComponent(sentiment)}`
+          );
+          const data = await resp.json();
+          lastData = Array.isArray(data.rows) ? data.rows : [];
+          renderRows();
+        } catch (e) {
+          console.error(e);
+          lastData = [];
+          renderRows();
+        }
+      }
+  
+      function renderRows() {
+        const keyword = (searchInput?.value || "").trim().toLowerCase();
+  
+        const filtered = lastData.filter(r => {
+          const supportText = String(r.supporting || "").toLowerCase();
+          const contraryText = Array.isArray(r.contraries)
+            ? r.contraries.map(x => String(x.assumption || "")).join(" ").toLowerCase()
+            : "";
+          return !keyword || supportText.includes(keyword) || contraryText.includes(keyword);
+        });
+  
+        rowsContainer.innerHTML = "";
+  
+        for (const r of filtered) {
+          const row = document.createElement("div");
+          row.className = "row";
+  
+          const support = document.createElement("div");
+          support.className = "support";
+          support.textContent = r.supporting ?? "";
+  
+          const count = document.createElement("div");
+          count.className = "count";
+          count.textContent = String(r.cnt_p ?? "");
+  
+          const tags = document.createElement("div");
+          tags.className = "tags";
+  
+          const contraList = Array.isArray(r.contraries) ? r.contraries : [];
+          let expanded = false;
+  
+          function renderTagList() {
+            while (tags.firstChild) tags.removeChild(tags.firstChild);
+  
+            const showList = expanded ? contraList : contraList.slice(0, MAX_TAGS);
+  
+            // for (const x of showList) {
+            //   const span = document.createElement("span");
+            //   span.className = "tag";
+            //   span.innerHTML = `${String(x.assumption || "")} <b>${x.cnt_a ?? ""}</b>`;
+            //   tags.appendChild(span);
+            // }
+
+            for (const x of showList) {
+              const label = String(x.assumption || "");
+              const cnt = x.cnt_a ?? 0;
+
+              const span = document.createElement("span");
+              span.className = "tag";
+              span.innerHTML = `${label} <b>${cnt}</b>`;
+              tags.appendChild(span);
+            }
+  
+            if (contraList.length > MAX_TAGS) {
+              const more = document.createElement("button");
+              more.type = "button";
+              more.className = "tag-more";
+              more.textContent = expanded ? "less" : "...";
+              more.addEventListener("click", (e) => {
+                e.stopPropagation();
+                expanded = !expanded;
+                renderTagList();
+              });
+              tags.appendChild(more);
+            }
+          }
+  
+          renderTagList();
+  
+          const detail = document.createElement("div");
+          const btn = document.createElement("button");
+          btn.className = "btn-show";
+          btn.type = "button";
+          btn.textContent = "Show";
+          btn.addEventListener("click", () => {
+            if (!activeTopic) return;
+            const sentiment = (sentimentFilter?.value || "positive").toLowerCase();
+            const q = new URLSearchParams({
+              topic: canonicalTopic(activeTopic),
+              sentiment,
+              supporting: String(r.supporting || ""),
+              show_all_contrary: "1"
+            });
+            if (lastWorkingApiBase) q.set("api_base", lastWorkingApiBase);
+            window.location.href = `./pyarg.html?${q.toString()}`;
+          });
+          detail.appendChild(btn);
+  
+          row.appendChild(support);
+          row.appendChild(count);
+          row.appendChild(tags);
+          row.appendChild(detail);
+  
+          rowsContainer.appendChild(row);
+        }
+  
+        if (footText) {
+          footText.textContent = `Showing data 1 to ${filtered.length} of ${lastData.length} Supporting`;
+        }
+      }
+  
+      cards.forEach(card => {
+        card.addEventListener("click", () => {
+          if (card.dataset.enabled !== "1") return;
+          setActiveCard(card);
+          showPanel(true);
+          loadData();
+        });
+      });
+  
+      if (sentimentFilter) sentimentFilter.addEventListener("change", loadData);
+      if (searchInput) searchInput.addEventListener("input", renderRows);
+  
+      async function loadTopicRatios() {
+        try {
+          const resp = await apiFetch("/api/topic-ratios");
+          const ratios = await resp.json();
+  
+          cards.forEach(card => {
+            const t = canonicalTopic(card.dataset.topic || "");
+            const ratioBox = card.querySelector(".ratio");
+            if (!ratioBox) return;
+  
+            const r = ratios[t];
+            if (!r || (r.posTotal + r.negTotal) === 0) {
+              ratioBox.style.display = "none";
+              return;
+            }
+  
+            const leftEl = ratioBox.querySelector(".neg");
+            const rightEl = ratioBox.querySelector(".pos");
+            if (!leftEl || !rightEl) return;
+  
+            const pageType = (new URLSearchParams(location.search).get("type") || "positive").toLowerCase();
+            const isPositivePage = pageType === "positive";
+  
+            if (isPositivePage) {
+              leftEl.classList.remove("neg");
+              leftEl.classList.add("pos");
+              rightEl.classList.remove("pos");
+              rightEl.classList.add("neg");
+  
+              leftEl.textContent = `${r.posPct}%`;
+              leftEl.style.width = `${r.posPct}%`;
+  
+              rightEl.textContent = `${r.negPct}%`;
+              rightEl.style.width = `${r.negPct}%`;
+            } else {
+              leftEl.classList.remove("pos");
+              leftEl.classList.add("neg");
+              rightEl.classList.remove("neg");
+              rightEl.classList.add("pos");
+  
+              leftEl.textContent = `${r.negPct}%`;
+              leftEl.style.width = `${r.negPct}%`;
+  
+              rightEl.textContent = `${r.posPct}%`;
+              rightEl.style.width = `${r.posPct}%`;
+            }
+          });
+  
+          const availableTopics = new Set(
+            Object.entries(ratios || {})
+              .filter(([, r]) => Number(r?.posTotal || 0) + Number(r?.negTotal || 0) > 0)
+              .map(([k]) => canonicalTopic(k))
+          );
+  
+          cards.forEach(card => {
+            const t = canonicalTopic(card.dataset.topic || "");
+            const enabled = availableTopics.has(t) || DEFAULT_ENABLED_TOPICS.has(t);
+            card.dataset.enabled = enabled ? "1" : "0";
+            card.classList.toggle("disabled", !enabled);
+            card.disabled = !enabled;
+          });
+        } catch (e) {
+          console.error("loadTopicRatios error:", e);
+        }
+      }
+  
+      // init: select nothing + hide panel
+      setActiveCard(null);
+      showPanel(false);
+      loadTopicRatios();
+    })();
+  </script>
+</body>
+
+</html>
+
