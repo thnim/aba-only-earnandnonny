@@ -145,88 +145,130 @@ function runPyArgPreferred(payload) {
 }
 
 function buildPyArgPayloadFromGraph(nodes, edges, query) {
-  const idToNode = new Map((nodes || []).map((n) => [n.id, n]));
-  const language = new Set();
-  const assumptions = new Set();
-  const rules = [];
-  const contraries = {};
-  const warnings = [];
-  const seenRule = new Set();
-
-  for (const n of nodes || []) {
-    const label = String(n.label || "").trim();
-    if (!label) continue;
-    language.add(label);
-    if (n.type === "assumption") assumptions.add(label);
-  }
-
-  for (const e of edges || []) {
-    if (e.type !== "support") continue;
-    const src = idToNode.get(e.source);
-    const tgt = idToNode.get(e.target);
-    if (!src || !tgt) continue;
-
-    const premise = String(src.label || "").trim();
-    const conclusion = String(tgt.label || "").trim();
-
-    if (!premise || !conclusion || premise === conclusion) continue;
-
-    const key = `${premise}=>${conclusion}`;
-    if (seenRule.has(key)) continue;
-    seenRule.add(key);
-
-    rules.push({
-      name: `Rule${rules.length + 1}`,
-      premises: [premise],
-      conclusion,
-    });
-
-    language.add(premise);
-    language.add(conclusion);
-  }
-
-  for (const e of edges || []) {
-    if (e.type !== "attack") continue;
-    const src = idToNode.get(e.source);
-    const tgt = idToNode.get(e.target);
-    if (!src || !tgt || tgt.type !== "assumption") continue;
-
-    const attacker = String(src.label || "").trim();
-    const targetAssumption = String(tgt.label || "").trim();
-
-    if (!attacker || !targetAssumption) continue;
-
-    language.add(attacker);
-
-    if (!contraries[targetAssumption]) {
-      contraries[targetAssumption] = attacker;
-    } else if (contraries[targetAssumption] !== attacker) {
-      warnings.push(
-        `assumption '${targetAssumption}' has multiple attackers (${contraries[targetAssumption]}, ${attacker}); using first only`
-      );
+    const idToNode = new Map((nodes || []).map((n) => [n.id, n]));
+  
+    const language = new Set();
+    const assumptions = new Set();
+    const rules = [];
+    const contraries = {};
+    const warnings = [];
+  
+    const seenRule = new Set();
+    const seenContraryRule = new Set();
+  
+    // assumption label -> Set of attacker proposition labels
+    const attackersByAssumption = new Map();
+  
+    function addRule(premise, conclusion, prefix = "Rule") {
+      const p = String(premise || "").trim();
+      const c = String(conclusion || "").trim();
+      if (!p || !c || p === c) return;
+  
+      const key = `${p}=>${c}`;
+      if (seenRule.has(key)) return;
+      seenRule.add(key);
+  
+      rules.push({
+        name: `${prefix}${rules.length + 1}`,
+        premises: [p],
+        conclusion: c,
+      });
+  
+      language.add(p);
+      language.add(c);
     }
-  }
-
-  for (const a of assumptions) {
-    if (!contraries[a]) {
-      const synthetic = `not_${a}`;
-      contraries[a] = synthetic;
-      language.add(synthetic);
-      warnings.push(`assumption '${a}' had no attacker; added synthetic contrary '${synthetic}'`);
+  
+    function makeContraryAtom(assumptionLabel) {
+      const safe = String(assumptionLabel || "")
+        .trim()
+        .replace(/\s+/g, "_");
+      return `ctr_${safe}`;
     }
+  
+    // 1) collect language + assumptions from nodes
+    for (const n of nodes || []) {
+      const label = String(n.label || "").trim();
+      if (!label) continue;
+  
+      language.add(label);
+  
+      if (n.type === "assumption") {
+        assumptions.add(label);
+      }
+    }
+  
+    // 2) normal support rules stay the same
+    for (const e of edges || []) {
+      if (e.type !== "support") continue;
+  
+      const src = idToNode.get(e.source);
+      const tgt = idToNode.get(e.target);
+      if (!src || !tgt) continue;
+  
+      const premise = String(src.label || "").trim();
+      const conclusion = String(tgt.label || "").trim();
+      addRule(premise, conclusion, "Rule");
+    }
+  
+    // 3) collect ALL attackers for each assumption
+    for (const e of edges || []) {
+      if (e.type !== "attack") continue;
+  
+      const src = idToNode.get(e.source);
+      const tgt = idToNode.get(e.target);
+      if (!src || !tgt || tgt.type !== "assumption") continue;
+  
+      const attacker = String(src.label || "").trim();
+      const targetAssumption = String(tgt.label || "").trim();
+      if (!attacker || !targetAssumption) continue;
+  
+      if (!attackersByAssumption.has(targetAssumption)) {
+        attackersByAssumption.set(targetAssumption, new Set());
+      }
+      attackersByAssumption.get(targetAssumption).add(attacker);
+    }
+  
+    // 4) each assumption gets exactly ONE contrary atom
+    //    and every attacker proposition derives that contrary atom
+    for (const assumption of assumptions) {
+      const contraryAtom = makeContraryAtom(assumption);
+      contraries[assumption] = contraryAtom;
+      language.add(contraryAtom);
+  
+      const attackers = [...(attackersByAssumption.get(assumption) || new Set())];
+  
+      if (!attackers.length) {
+        warnings.push(
+          `assumption '${assumption}' had no attacker; added standalone contrary '${contraryAtom}'`
+        );
+        continue;
+      }
+  
+      if (attackers.length > 1) {
+        warnings.push(
+          `assumption '${assumption}' has ${attackers.length} attackers; mapped all to single contrary atom '${contraryAtom}'`
+        );
+      }
+  
+      for (const attacker of attackers) {
+        const ruleKey = `${attacker}=>${contraryAtom}`;
+        if (seenContraryRule.has(ruleKey)) continue;
+        seenContraryRule.add(ruleKey);
+        addRule(attacker, contraryAtom, "ContraryRule");
+      }
+    }
+  
+    return {
+      payload: {
+        language: [...language],
+        assumptions: [...assumptions],
+        contraries,
+        rules,
+        query: query || null,
+      },
+      warnings,
+    };
   }
-
-  return {
-    payload: {
-      language: [...language],
-      assumptions: [...assumptions],
-      contraries,
-      rules,
-      query: query || null,
-    },
-    warnings,
-  };
-}
 
 function makeNodeMapHelpers() {
   const nodeMap = new Map();
@@ -744,7 +786,7 @@ app.get("/api/aba-graph", async (req, res) => {
       return res.status(500).json({ error: String(err) });
     }
   });
-  
+
 app.post("/api/pyarg/preferred", async (req, res) => {
   try {
     const body = req.body || {};
